@@ -1,25 +1,13 @@
 import os
 import sys
-import time
 
-from anthropic import Anthropic, APIStatusError
+from anthropic import Anthropic
 
-MODEL_CLAUDE = "claude-sonnet-5"
-TOP_K = 3
-MAX_TOKENS = 1024
-MAX_RETRIES = 5
+from config import MAX_CONTINUATIONS
+from display import (console, render_verdict, show_raw_answer, show_retry,
+                     show_search, show_warning)
+from fact_checker import ask_claude, extract_verdict
 
-SYSTEM_PROMPT = (
-    "You are a fact-checking assistant. For every news claim the user gives you, "
-    "ALWAYS use web_search to find corroborating or contradicting sources before "
-    "answering — never rely only on your own knowledge. Then give a verdict with "
-    "a confidence level (high/medium/low), and list the sources you found. "
-    "If the evidence is unclear or insufficient, say so explicitly."
-)
-
-TOOLS = [
-    {"type": "web_search_20250305", "name": "web_search", "max_uses": 5}
-]
 
 def main():
     if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -29,13 +17,13 @@ def main():
     client = Anthropic()
     history = []
 
-    print("\n🤖 Ready. Let's investigate the real news...🕵️.")
-    print("Type 'exit' to quit.\n")
+    console.print("\n🤖 Ready. Let's investigate the real news...🕵️.")
+    console.print("Type 'exit' to quit.\n")
 
     while True:
         try:
-            user_message = input("You: ").strip()
-        except(EOFError, KeyboardInterrupt):
+            user_message = console.input("[bold]You:[/bold] ").strip()
+        except (EOFError, KeyboardInterrupt):
             print("See you!")
             break
 
@@ -47,44 +35,21 @@ def main():
 
         history.append({"role": "user", "content": user_message})
 
-        print("Claude: ", end="", flush=True)
-        complete_answer = ""
+        with console.status("Investigating...", spinner="dots"):
+            message = ask_claude(client, history,
+                                 on_search=show_search, on_retry=show_retry)
 
-        for tried in range(1, MAX_RETRIES + 1):
-            try:
-                with client.messages.stream(
-                        model=MODEL_CLAUDE,
-                        max_tokens=MAX_TOKENS,
-                        system=SYSTEM_PROMPT,
-                        tools=TOOLS,
-                        messages=history,
-                ) as stream:
-                    for texto in stream.text_stream:
-                        print(texto, end="", flush=True)
-                        complete_answer += texto
-                    mensaje_final = stream.get_final_message()  # <-- añade esto
-                break
-            except APIStatusError as e:
-                if e.status_code == 529 and tried < MAX_RETRIES:
-                    wait = 2 ** tried
-                    print(f"\n⚠️  Servers overloaded, retrying in {wait}s "
-                          f"(attempt {tried}/{MAX_RETRIES})...")
-                    time.sleep(wait)
-                    complete_answer = ""
-                else:
-                    raise
+        if message.stop_reason == "pause_turn":
+            show_warning(f"Answer still paused after {MAX_CONTINUATIONS} "
+                         "continuations; it may be incomplete.")
 
-        print("\n")
-        fuentes_vistas = set()
-        for block in mensaje_final.content:
-            if block.type == "text" and getattr(block, "citations", None):
-                for cita in block.citations:
-                    if cita.url not in fuentes_vistas:
-                        fuentes_vistas.add(cita.url)
-                        print(f"   📎 {cita.title} — {cita.url}")
+        data = extract_verdict(message)
+        if data is None:
+            show_raw_answer(message)
+        else:
+            render_verdict(data)
+        console.print()
 
-        history.append({"role": "assistant", "content": mensaje_final.content})
-        print("\n")
 
 if __name__ == "__main__":
-        main()
+    main()
