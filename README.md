@@ -13,13 +13,20 @@ gives you a verdict with a confidence level and the sources it used.
 1. You type a claim or headline.
 2. Claude searches the web using Anthropic's native `web_search` tool
    (executed server-side by the API, no extra search API key needed).
-3. It answers with a verdict (`high` / `medium` / `low` confidence) and says
-   explicitly when the evidence is unclear or insufficient.
-4. The sources cited in the answer are printed at the end of each response.
+3. Each search query is shown live while Claude investigates.
+4. The answer always comes in a fixed format, enforced by the API with
+   structured outputs (a JSON schema):
+   - `verdict`: `true`, `mostly_true`, `mixed`, `mostly_false`, `false` or
+     `unverifiable` (when the evidence is unclear or insufficient)
+   - `confidence`: `high`, `medium` or `low`
+   - `summary`: a short explanation of the evidence
+   - `sources`: title, URL and whether each one supports, contradicts or only
+     gives context to the claim
+5. The verdict is rendered as a coloured panel in the terminal.
 
-The conversation history keeps the full message blocks (searches and
-citations included), so you can ask follow-up questions like
-"which sources support that?".
+The conversation history keeps the full message blocks (searches included),
+so follow-up messages can build on earlier ones. Every answer, follow-ups
+included, uses the verdict format.
 
 ## Requirements
 
@@ -29,7 +36,7 @@ citations included), so you can ask follow-up questions like
 ## Setup
 
 ```bash
-pip install anthropic
+pip install anthropic rich
 ```
 
 Set your API key as an environment variable.
@@ -47,22 +54,31 @@ $env:ANTHROPIC_API_KEY="your-key-here"
 ## Usage
 
 ```bash
-python main.py
+python truthlens_main.py
 ```
 
 Example session:
 
 ```
 You: Is it true that <headline goes here>?
-Claude: <verdict, confidence level and reasoning>
-   📎 Source title — https://example.com/article
+   🔎 Searching: <query>
+┌─ 🔍 Truthlens verdict ─────────────────────────────────────┐
+│  🟠 MOSTLY FALSE    Confidence: ●●○ medium                 │
+│                                                            │
+│  <short summary of the evidence>                           │
+│                                                            │
+│                  Source                                    │
+│   ──────────────────────────────────────────────────────   │
+│    contradicts   Source title                              │
+│                  https://example.com/article               │
+└────────────────────────────────────────────────────────────┘
 ```
 
 Type `exit` to quit.
 
 ## Configuration
 
-Settings live at the top of the script:
+Settings live in `config.py`:
 
 | Setting | Description |
 |---|---|
@@ -71,6 +87,15 @@ Settings live at the top of the script:
 | `MAX_RETRIES` | Retries (with exponential backoff) when the API is overloaded (HTTP 529) |
 | `MAX_CONTINUATIONS` | Times a turn paused by the API (`pause_turn`) is resumed automatically |
 | `max_uses` (in `TOOLS`) | Maximum web searches per question, which also caps cost |
+
+## Project structure
+
+| File | Contents |
+|---|---|
+| `truthlens_main.py` | Entry point: the conversation loop |
+| `config.py` | Settings (model, limits, tools) |
+| `fact_checker.py` | Talks to Claude: system prompt, verdict schema, retries and `pause_turn` handling. It doesn't print; it reports progress through callbacks |
+| `display.py` | Terminal output with `rich`: the verdict panel, searches and warnings |
 
 ## Cost
 
@@ -81,7 +106,9 @@ limits how many searches Claude can run per question.
 
 - A language model can't verify facts by itself: results depend on what the
   web search finds, and sources can be wrong, biased or outdated.
-- Citations only appear for claims Claude actually backs with a search result.
+- Sources are listed by Claude inside the structured answer, not taken from
+  the API's citation metadata, so double-check that each link says what the
+  verdict claims.
 
 ## Roadmap
 
@@ -89,5 +116,5 @@ limits how many searches Claude can run per question.
 - [ ] Restrict searches to trusted domains (`allowed_domains`)
 - [ ] Add Google Fact Check Tools API as a second tool (existing fact-checks
       from professional organizations)
-- [ ] Structured output (verdict, confidence, sources) instead of free text
+- [x] Structured output (verdict, confidence, sources) instead of free text
 - [ ] Packaged CLI: `truthlens check "headline"`
