@@ -1,0 +1,26 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyCharm / JetBrains
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Secrets (never commit API keys)
+.env
+.env.*
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
