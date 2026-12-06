@@ -69,6 +69,7 @@ Settings live at the top of the script:
 | `MODEL_CLAUDE` | Claude model used for the analysis |
 | `MAX_TOKENS` | Maximum length of each answer |
 | `MAX_RETRIES` | Retries (with exponential backoff) when the API is overloaded (HTTP 529) |
+| `MAX_CONTINUATIONS` | Times a turn paused by the API (`pause_turn`) is resumed automatically |
 | `max_uses` (in `TOOLS`) | Maximum web searches per question, which also caps cost |
 
 ## Cost
@@ -80,13 +81,11 @@ limits how many searches Claude can run per question.
 
 - A language model can't verify facts by itself: results depend on what the
   web search finds, and sources can be wrong, biased or outdated.
-- Long searches may end with `stop_reason == "pause_turn"`; continuing a
-  paused turn is not handled yet.
 - Citations only appear for claims Claude actually backs with a search result.
 
 ## Roadmap
 
-- [ ] Handle `pause_turn` continuation
+- [x] Handle `pause_turn` continuation
 - [ ] Restrict searches to trusted domains (`allowed_domains`)
 - [ ] Add Google Fact Check Tools API as a second tool (existing fact-checks
       from professional organizations)
