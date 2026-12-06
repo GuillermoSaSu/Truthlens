@@ -13,7 +13,10 @@ gives you a verdict with a confidence level and the sources it used.
 1. You type a claim or headline.
 2. Claude searches the web using Anthropic's native `web_search` tool
    (executed server-side by the API, no extra search API key needed).
-3. Each search query is shown live while Claude investigates.
+3. Claude first looks for an existing check from the professional
+   fact-checkers listed in `TRUSTED_SOURCES` (Maldita, Newtral, Snopes...)
+   and gives it the most weight. If none has checked the claim, it searches
+   reliable general sources. Each search query is shown live.
 4. The answer always comes in a fixed format, enforced by the API with
    structured outputs (a JSON schema):
    - `verdict`: `true`, `mostly_true`, `mixed`, `mostly_false`, `false` or
@@ -22,7 +25,8 @@ gives you a verdict with a confidence level and the sources it used.
    - `summary`: a short explanation of the evidence
    - `sources`: title, URL and whether each one supports, contradicts or only
      gives context to the claim
-5. The verdict is rendered as a coloured panel in the terminal.
+5. The verdict is rendered as a coloured panel in the terminal. Sources from
+   `TRUSTED_SOURCES` domains are marked with a `✔ fact-checker` badge.
 
 The conversation history keeps the full message blocks (searches included),
 so follow-up messages can build on earlier ones. Every answer, follow-ups
@@ -86,6 +90,7 @@ Settings live in `config.py`:
 | `MAX_TOKENS` | Maximum length of each answer |
 | `MAX_RETRIES` | Retries (with exponential backoff) when the API is overloaded (HTTP 529) |
 | `MAX_CONTINUATIONS` | Times a turn paused by the API (`pause_turn`) is resumed automatically |
+| `TRUSTED_SOURCES` | Fact-checker domains searched first and badged in the panel (subdomains included) |
 | `max_uses` (in `TOOLS`) | Maximum web searches per question, which also caps cost |
 
 ## Project structure

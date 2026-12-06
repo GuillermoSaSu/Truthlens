@@ -6,6 +6,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from fact_checker import is_trusted_source
+
 console = Console()
 
 # How each value is shown: (label, colour)
@@ -44,7 +46,12 @@ def show_warning(text):
 
 def show_raw_answer(message):
     """Fallback when the answer couldn't be read as a verdict."""
-    show_warning(f"Couldn't read a verdict (stop reason: {message.stop_reason}).")
+    if message.stop_reason == "max_tokens":
+        show_warning("The answer was cut off because it reached MAX_TOKENS. "
+                     "Raise MAX_TOKENS in config.py.")
+    else:
+        show_warning(f"Couldn't read a verdict "
+                     f"(stop reason: {message.stop_reason}).")
     raw = "".join(b.text for b in message.content if b.type == "text")
     if raw:
         console.print(raw)
@@ -68,9 +75,12 @@ def render_verdict(data):
         for source in data["sources"]:
             stance, stance_style = STANCE_STYLES.get(
                 source["stance"], (source["stance"], ""))
+            title = Text(source["title"], style="bold")
+            if is_trusted_source(source["url"]):
+                title.append("  ✔ fact-checker", style="bold green")
             table.add_row(
                 Text(stance, style=stance_style),
-                Text.assemble((source["title"], "bold"), "\n",
+                Text.assemble(title, "\n",
                               (source["url"], f"link {source['url']} cyan")),
             )
         parts += [Text(""), table]

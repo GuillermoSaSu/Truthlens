@@ -5,19 +5,28 @@ Nothing here prints. Callers that want to show progress pass callbacks.
 
 import json
 import time
+from urllib.parse import urlparse
 
 from anthropic import APIStatusError
 
-from config import MAX_CONTINUATIONS, MAX_RETRIES, MAX_TOKENS, MODEL_CLAUDE, TOOLS
+from config import (MAX_CONTINUATIONS, MAX_RETRIES, MAX_TOKENS, MODEL_CLAUDE,
+                    TOOLS, TRUSTED_SOURCES)
 
 SYSTEM_PROMPT = (
     "You are a fact-checking assistant. For every news claim the user gives you, "
     "ALWAYS use web_search to find corroborating or contradicting sources before "
-    "answering — never rely only on your own knowledge. Then give a verdict with "
-    "a confidence level (high/medium/low) and a short summary of the evidence, "
-    "written in the same language as the user's message. List only sources you "
-    "actually found with web_search, with their exact title and URL, and say "
-    "whether each one supports or contradicts the claim or only gives context. "
+    "answering — never rely only on your own knowledge. "
+    "Start by checking whether a professional fact-checker has already verified "
+    "the claim: search these sites first, for example with site: queries: "
+    + ", ".join(TRUSTED_SOURCES) + ". "
+    "If one of them has checked it, give that check the most weight and cite it. "
+    "If none has, or the claim is too recent, search reliable general sources "
+    "(official sources, established news outlets) instead. Then give a verdict with "
+    "a confidence level (high/medium/low) and a summary of the evidence in 2 to 4 "
+    "sentences, written in the same language as the user's message. List at most "
+    "5 sources, the most relevant ones, and only sources you actually found with "
+    "web_search, with their exact title and URL; say whether each one supports "
+    "or contradicts the claim or only gives context. "
     "If the evidence is unclear or insufficient, use the verdict 'unverifiable' "
     "and say so explicitly in the summary."
 )
@@ -106,6 +115,13 @@ def ask_claude(client, history, on_search=None, on_retry=None):
         if message.stop_reason != "pause_turn":
             break
     return message
+
+
+def is_trusted_source(url):
+    """True if the URL belongs to one of the TRUSTED_SOURCES domains."""
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == domain or host.endswith("." + domain)
+               for domain in TRUSTED_SOURCES)
 
 
 def extract_verdict(message):
